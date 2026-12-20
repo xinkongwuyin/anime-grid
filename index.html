@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>动画生涯个人喜好表扩展版</title>
+  <title>xxxx年动画个人喜好表</title>
   <!-- html2canvas 用于导出高清 PNG 图片 -->
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <style>
@@ -862,7 +862,7 @@
     <div class="poster-wrapper">
       <div id="poster">
         <div class="poster-title-wrap">
-          <input id="poster-title" type="text" value="动画生涯个人喜好表扩展版" aria-label="表格标题" />
+          <input id="poster-title" type="text" value="xxxx年动画个人喜好表" aria-label="表格标题" />
         </div>
         <div id="grid-board" class="grid-board"></div>
         <div class="poster-footer">
@@ -874,7 +874,7 @@
 
     <!-- 底部导出按钮 -->
     <div class="bottom-export-bar">
-      <button id="btn-export-bottom">生成动画生涯个人喜好表扩展版</button>
+      <button id="btn-export-bottom">生成xxxx年动画个人喜好表</button>
     </div>
   </div>
 
@@ -956,7 +956,7 @@
       const MAX_USER_PAGES = 100; // 最多拉取 100 * 50 = 5000 部
 
       const DEFAULT_LABELS = [
-        '入坑作', '最喜欢', '最有创意', '看最多次', '最想安利', '最一眼缘',
+        '第一部', '最喜欢', '最有创意', '看最多次', '最想安利', '最一眼缘',
         '花最多钱', '最有创作欲', '最想有人陪看', '喜欢但没看完', '最有共鸣感', '精神支柱',
         '最治愈', '最搞笑', '最感动', '最热血', '最轻松', '哭的最厉害',
         '最虐心', '最震撼', '最抽象', '最写实', '最恐怖', '最电波',
@@ -1036,7 +1036,7 @@
 
       // ================== 应用状态 ==================
       let state = {
-        title: '动画生涯个人喜好表扩展版',
+        title: 'xxxx年动画个人喜好表',
         labels: [...DEFAULT_LABELS],
         items: new Array(DEFAULT_LABELS.length).fill(null),
         bgmUser: null, // { id, username, nickname }
@@ -1130,7 +1130,7 @@
 
       function syncTitleUI() {
         posterTitleInput.value = state.title;
-        btnExportBottom.textContent = `生成${state.title || '动画生涯个人喜好表'}`;
+        btnExportBottom.textContent = `生成${state.title || 'xxxx年动画个人喜好表'}`;
       }
 
       function updateFooterText() {
@@ -1691,7 +1691,7 @@
             backgroundColor: '#ffffff'
           });
           const link = document.createElement('a');
-          const safeTitle = (state.title || '动画生涯个人喜好表').replace(/[\\/:*?"<>|]/g, '_');
+          const safeTitle = (state.title || 'xxxx年动画个人喜好表').replace(/[\\/:*?"<>|]/g, '_');
           link.download = `${safeTitle}.png`;
           link.href = canvas.toDataURL('image/png');
           link.click();
@@ -1707,7 +1707,7 @@
       // ================== 事件绑定 ==================
       posterTitleInput.addEventListener('input', () => {
         state.title = posterTitleInput.value;
-        btnExportBottom.textContent = `生成${state.title || '动画生涯个人喜好表'}`;
+        btnExportBottom.textContent = `生成${state.title || 'xxxx年动画个人喜好表'}`;
         saveState();
       });
 
@@ -1747,7 +1747,7 @@
           title: '恢复默认标签？',
           desc: isCustom
             ? `这将把当前 ${state.labels.length} 个格子的底部标签恢复为你自定义的默认模板，不会影响你已填入的动画封面。`
-            : `这将把当前 ${state.labels.length} 个格子的底部标签恢复为系统默认名称（如“入坑作”），不会影响你已填入的动画封面。`,
+            : `这将把当前 ${state.labels.length} 个格子的底部标签恢复为系统默认名称（如“第一部”），不会影响你已填入的动画封面。`,
           okText: '确认恢复',
           okColor: '#18181b',
           onConfirm: () => {
