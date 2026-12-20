@@ -12,5 +12,7 @@
  (/ω＼)
 
 参考了https://lab.magiconch.com/anime-grid/ex.html
+
 每年都会用神奇海螺的网站所以非常感谢
+
 今年好像有些动画没搜出来于是问哈基米写了个
