@@ -305,22 +305,26 @@
 
     .poster-title-wrap {
       text-align: center;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
 
-    #poster-title {
+    #poster-title,
+    .poster-title-export {
       width: 100%;
       border: 1px dashed transparent;
       background: transparent;
       text-align: center;
-      font-size: 28px;
+      font-size: 30px;
       font-weight: 900;
       color: #000000;
-      letter-spacing: 1px;
-      padding: 4px 8px;
+      letter-spacing: 0.05em;
+      line-height: 1.45;
+      padding: 8px 12px 12px;
+      margin: 0;
       border-radius: 6px;
       outline: none;
-      font-family: inherit;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      word-break: break-word;
     }
 
     #poster-title:hover,
@@ -785,8 +789,11 @@
       #poster {
         padding: 12px 8px 10px;
       }
-      #poster-title {
-        font-size: 20px;
+      #poster-title,
+      .poster-title-export {
+        font-size: 22px;
+        line-height: 1.4;
+        padding: 6px 8px 10px;
       }
       .cell-label-text {
         font-size: 11px;
@@ -956,15 +963,15 @@
       const MAX_USER_PAGES = 100; // 最多拉取 100 * 50 = 5000 部
 
       const DEFAULT_LABELS = [
-        '第一部', '最喜欢', '最有创意', '看最多次', '最想安利', '最一眼缘',
-        '花最多钱', '最有创作欲', '最想有人陪看', '喜欢但没看完', '最有共鸣感', '精神支柱',
-        '最治愈', '最搞笑', '最感动', '最热血', '最轻松', '哭的最厉害',
+        '第一部', '最喜欢', '最有的聊', '看最多次', '最想安利', '最一眼缘',
+        '花最多钱', '最有创作欲', '最想有人陪看', '喜欢但没看完', '最有对线欲', '精神支柱',
+        '最治愈', '最搞笑', '最感动', '最热血', '最轻松', '扭的最厉害',
         '最虐心', '最震撼', '最抽象', '最写实', '最恐怖', '最电波',
         '最佳剧情', '最佳画面', '最佳配乐', '最佳配音', '最佳音乐', '最血腥暴力',
         '最佳恋爱', '最佳战斗', '最佳奇幻', '最佳科幻', '最佳悬疑', '最佳智斗',
         '最佳原创', '最佳改编', '最佳漫改', '最佳小说改', '最佳游戏改', '最佳剧场版',
-        '小众最爱', '最爱画风', '最爱长篇', '最久待补', '最念念不忘', '最意犹未尽',
-        '热门无感', '最恨画风', '最爱泡面', '常听说从未看', '最难安利', '最晦涩难懂',
+        '小众最爱', '最爱画风', '最爱长篇', '跨度最长', '最弃而不舍', '最意犹未尽',
+        '热门最烦', '最恨画风', '最爱泡面', '常听说从未看', '最难安利', '最晦涩难懂',
         '最期待续作', '最胃疼', '最被低估', '最过誉', '最离谱', '最讨厌'
       ];
 
@@ -1039,15 +1046,15 @@
         title: 'xxxx年动画个人喜好表',
         labels: [...DEFAULT_LABELS],
         items: new Array(DEFAULT_LABELS.length).fill(null),
-        bgmUser: null, // { id, username, nickname }
-        userCollections: [], // 缓存该用户公开动画收藏
-        selectedStatuses: [], // 空数组表示全部状态
-        selectedYears: [] // 空数组表示全部年份
+        bgmUser: null,
+        userCollections: [],
+        selectedStatuses: [],
+        selectedYears: []
       };
 
       let editLabelsMode = false;
       let activeCellIndex = 0;
-      let activeTab = 'user'; // 'user' | 'global'
+      let activeTab = 'user';
       let currentResultsList = [];
       let renderedCount = 0;
       let searchDebounceTimer = null;
@@ -1097,7 +1104,6 @@
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (err) {
           console.warn('本地存档写入失败（可能超出 localStorage 容量）:', err);
-          // 若容量超限，尝试只保存表格而不缓存全部收藏
           try {
             const lightState = { ...state, userCollections: [] };
             localStorage.setItem(STORAGE_KEY, JSON.stringify(lightState));
@@ -1688,7 +1694,16 @@
             scale: 2,
             useCORS: true,
             allowTaint: false,
-            backgroundColor: '#ffffff'
+            backgroundColor: '#ffffff',
+            onclone: (clonedDoc) => {
+              const clonedInput = clonedDoc.getElementById('poster-title');
+              if (clonedInput) {
+                const titleDiv = clonedDoc.createElement('div');
+                titleDiv.className = 'poster-title-export';
+                titleDiv.textContent = clonedInput.value || 'xxxx年动画个人喜好表';
+                clonedInput.replaceWith(titleDiv);
+              }
+            }
           });
           const link = document.createElement('a');
           const safeTitle = (state.title || 'xxxx年动画个人喜好表').replace(/[\\/:*?"<>|]/g, '_');
