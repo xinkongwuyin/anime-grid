@@ -305,22 +305,26 @@
 
     .poster-title-wrap {
       text-align: center;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
 
-    #poster-title {
+    #poster-title,
+    .poster-title-export {
       width: 100%;
       border: 1px dashed transparent;
       background: transparent;
       text-align: center;
-      font-size: 28px;
+      font-size: 30px;
       font-weight: 900;
       color: #000000;
-      letter-spacing: 1px;
-      padding: 4px 8px;
+      letter-spacing: 0.05em;
+      line-height: 1.45;
+      padding: 8px 12px 12px;
+      margin: 0;
       border-radius: 6px;
       outline: none;
-      font-family: inherit;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      word-break: break-word;
     }
 
     #poster-title:hover,
@@ -785,8 +789,11 @@
       #poster {
         padding: 12px 8px 10px;
       }
-      #poster-title {
-        font-size: 20px;
+      #poster-title,
+      .poster-title-export {
+        font-size: 22px;
+        line-height: 1.4;
+        padding: 6px 8px 10px;
       }
       .cell-label-text {
         font-size: 11px;
@@ -1039,15 +1046,15 @@
         title: 'xxxx年动画个人喜好表',
         labels: [...DEFAULT_LABELS],
         items: new Array(DEFAULT_LABELS.length).fill(null),
-        bgmUser: null, // { id, username, nickname }
-        userCollections: [], // 缓存该用户公开动画收藏
-        selectedStatuses: [], // 空数组表示全部状态
-        selectedYears: [] // 空数组表示全部年份
+        bgmUser: null,
+        userCollections: [],
+        selectedStatuses: [],
+        selectedYears: []
       };
 
       let editLabelsMode = false;
       let activeCellIndex = 0;
-      let activeTab = 'user'; // 'user' | 'global'
+      let activeTab = 'user';
       let currentResultsList = [];
       let renderedCount = 0;
       let searchDebounceTimer = null;
@@ -1097,7 +1104,6 @@
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (err) {
           console.warn('本地存档写入失败（可能超出 localStorage 容量）:', err);
-          // 若容量超限，尝试只保存表格而不缓存全部收藏
           try {
             const lightState = { ...state, userCollections: [] };
             localStorage.setItem(STORAGE_KEY, JSON.stringify(lightState));
@@ -1442,444 +1448,4 @@
             const dateStr = sub.date || '';
             const year = dateStr.length >= 4 ? dateStr.slice(0, 4) : '';
             const imgObj = sub.images || {};
-            all.push({
-              id: sub.id,
-              name: sub.name_cn || sub.name || '未知动画',
-              nameCn: sub.name_cn || '',
-              origName: sub.name || '',
-              image: imgObj.common || imgObj.medium || imgObj.large || imgObj.small || '',
-              year,
-              statusType: entry.type,
-              rate: entry.rate || 0
-            });
-          });
-
-          if (data.length < limit || (typeof json.total === 'number' && offset + data.length >= json.total)) {
-            break;
-          }
-          offset += limit;
-        }
-        return all;
-      }
-
-      async function bindAndSyncUser(username) {
-        const clean = username.trim();
-        if (!clean) {
-          showToast('请输入 Bangumi 用户名或 UID');
-          return;
-        }
-        btnBindUser.disabled = true;
-        btnRefreshUser.disabled = true;
-        bgmUserBadge.className = 'badge badge-yellow';
-        bgmUserBadge.textContent = '正在连接 Bangumi…';
-
-        try {
-          const profile = await fetchUserProfile(clean);
-          const collections = await fetchUserCollections(profile.username || clean);
-          state.bgmUser = {
-            id: profile.id,
-            username: profile.username || clean,
-            nickname: profile.nickname || profile.username || clean
-          };
-          state.userCollections = collections;
-          saveState();
-          refreshUserBadge();
-          refreshAllFilters();
-          showToast(`同步完成！共获取 ${collections.length} 部公开动画收藏`);
-        } catch (err) {
-          bgmUserBadge.className = 'badge badge-red';
-          bgmUserBadge.textContent = err.message || '同步失败';
-          showToast(err.message || '同步失败，请稍后重试');
-        } finally {
-          btnBindUser.disabled = false;
-          btnRefreshUser.disabled = !state.bgmUser;
-        }
-      }
-
-      // ================== 弹窗与分批懒渲染 ==================
-      function setModalTab(tab) {
-        activeTab = tab;
-        tabUserLib.classList.toggle('active', tab === 'user');
-        tabGlobalSearch.classList.toggle('active', tab === 'global');
-        modalStatusFilterRow.style.display = tab === 'user' ? 'flex' : 'none';
-        if (tab === 'user') {
-          showUserCollectionsInModal();
-        } else {
-          runGlobalSearch();
-        }
-      }
-
-      function openSearchModal(cellIdx, forceTab = null) {
-        activeCellIndex = cellIdx;
-        modalCellIndex.textContent = `格子 #${cellIdx + 1}`;
-        modalLabelInput.value = state.labels[cellIdx] || '';
-        modalSearchInput.value = '';
-        modalBodyScroll.scrollTop = 0;
-        searchModal.classList.add('open');
-
-        const targetTab = forceTab || (state.bgmUser ? 'user' : 'global');
-        renderStatusChips(modalStatusChips);
-        renderYearChips(modalYearChips);
-        setModalTab(targetTab);
-      }
-
-      function closeSearchModal() {
-        searchModal.classList.remove('open');
-      }
-
-      function renderNextBatch(reset = false) {
-        if (reset) {
-          resultsGrid.innerHTML = '';
-          renderedCount = 0;
-        }
-        if (currentResultsList.length === 0) {
-          resultsGrid.innerHTML = '<div class="empty-hint" style="grid-column: 1 / -1;">没有找到符合条件的动画，试试放宽筛选或切换到「Bangumi 全站搜索」</div>';
-          loadMoreWrap.style.display = 'none';
-          modalCountHint.textContent = '0 部';
-          return;
-        }
-
-        const nextSlice = currentResultsList.slice(renderedCount, renderedCount + RENDER_BATCH_SIZE);
-        const frag = document.createDocumentFragment();
-
-        nextSlice.forEach((item) => {
-          const card = document.createElement('div');
-          card.className = 'result-card';
-          card.title = item.name;
-
-          const coverWrap = document.createElement('div');
-          coverWrap.className = 'result-cover-wrap';
-
-          if (item.image) {
-            const img = document.createElement('img');
-            img.src = item.image;
-            img.alt = item.name;
-            img.loading = 'lazy';
-            img.decoding = 'async';
-            coverWrap.appendChild(img);
-          }
-
-          if (item.statusType && STATUS_MAP[item.statusType]) {
-            const st = STATUS_MAP[item.statusType];
-            const tag = document.createElement('span');
-            tag.className = 'status-tag';
-            tag.style.background = st.color;
-            tag.textContent = st.label;
-            coverWrap.appendChild(tag);
-          }
-
-          if (item.rate > 0) {
-            const score = document.createElement('span');
-            score.className = 'score-tag';
-            score.textContent = `★${item.rate}`;
-            coverWrap.appendChild(score);
-          }
-
-          const title = document.createElement('div');
-          title.className = 'result-title';
-          title.textContent = item.name;
-
-          card.appendChild(coverWrap);
-          card.appendChild(title);
-          card.addEventListener('click', () => {
-            state.items[activeCellIndex] = {
-              id: item.id,
-              name: item.name,
-              image: item.image
-            };
-            saveState();
-            renderGrid();
-            closeSearchModal();
-          });
-          frag.appendChild(card);
-        });
-
-        resultsGrid.appendChild(frag);
-        renderedCount += nextSlice.length;
-        modalCountHint.textContent = `已显示 ${renderedCount} / ${currentResultsList.length} 部`;
-        loadMoreWrap.style.display = renderedCount < currentResultsList.length ? 'block' : 'none';
-      }
-
-      function showUserCollectionsInModal() {
-        if (!state.bgmUser) {
-          currentResultsList = [];
-          resultsStatus.textContent = '尚未绑定 Bangumi 账号，请先在顶部绑定或切换到「Bangumi 全站搜索」';
-          renderNextBatch(true);
-          return;
-        }
-        const kw = modalSearchInput.value.trim();
-        currentResultsList = getFilteredUserCollections(kw);
-
-        const stText = state.selectedStatuses.length === 0
-          ? '全部状态'
-          : state.selectedStatuses.map((s) => STATUS_MAP[s]?.label || s).join('、');
-        const yrText = state.selectedYears.length === 0
-          ? '全部年份'
-          : state.selectedYears.join('、');
-        resultsStatus.textContent = `用户收藏 · ${stText} / ${yrText}`;
-        renderNextBatch(true);
-      }
-
-      async function runGlobalSearch() {
-        const kw = modalSearchInput.value.trim();
-        resultsStatus.textContent = '正在搜索 Bangumi 全站动画库…';
-        modalCountHint.textContent = '';
-
-        try {
-          const body = {
-            keyword: kw,
-            sort: kw ? 'match' : 'heat',
-            filter: { type: [2] }
-          };
-          if (state.selectedYears.length > 0) {
-            const sortedYears = [...state.selectedYears].map(Number).sort((a, b) => a - b);
-            const minY = sortedYears[0];
-            const maxY = sortedYears[sortedYears.length - 1];
-            body.filter.air_date = [`>=${minY}-01-01`, `<=${maxY}-12-31`];
-          }
-
-          const res = await fetch('https://api.bgm.tv/v0/search/subjects?limit=48&offset=0', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-          });
-          if (!res.ok) throw new Error(`全站搜索失败（HTTP ${res.status}）`);
-          const json = await res.json();
-          const data = Array.isArray(json.data) ? json.data : [];
-
-          let list = data.map((sub) => {
-            const imgObj = sub.images || {};
-            const year = (sub.date || '').slice(0, 4);
-            return {
-              id: sub.id,
-              name: sub.name_cn || sub.name || '未知动画',
-              image: imgObj.common || imgObj.medium || imgObj.large || imgObj.small || '',
-              year
-            };
-          });
-
-          if (state.selectedYears.length > 0) {
-            list = list.filter((it) => state.selectedYears.includes(it.year));
-          }
-
-          currentResultsList = list;
-          resultsStatus.textContent = kw
-            ? `Bangumi 全站搜索「${kw}」`
-            : 'Bangumi 全站热门动画';
-          renderNextBatch(true);
-        } catch (err) {
-          resultsStatus.textContent = err.message || '搜索出错，请稍后重试';
-          currentResultsList = [];
-          renderNextBatch(true);
-        }
-      }
-
-      // ================== 导出 PNG ==================
-      async function exportPosterImage() {
-        showToast('正在生成高清图片，请稍候…', 3000);
-        if (editLabelsMode) {
-          editLabelsMode = false;
-          btnToggleLabels.classList.remove('active');
-          renderGrid();
-        }
-        document.body.classList.add('exporting');
-        try {
-          const canvas = await html2canvas(posterEl, {
-            scale: 2,
-            useCORS: true,
-            allowTaint: false,
-            backgroundColor: '#ffffff'
-          });
-          const link = document.createElement('a');
-          const safeTitle = (state.title || 'xxxx年动画个人喜好表').replace(/[\\/:*?"<>|]/g, '_');
-          link.download = `${safeTitle}.png`;
-          link.href = canvas.toDataURL('image/png');
-          link.click();
-          showToast('导出成功！');
-        } catch (err) {
-          console.error('导出失败:', err);
-          showToast('导出失败：可能存在跨域封面图片限制');
-        } finally {
-          document.body.classList.remove('exporting');
-        }
-      }
-
-      // ================== 事件绑定 ==================
-      posterTitleInput.addEventListener('input', () => {
-        state.title = posterTitleInput.value;
-        btnExportBottom.textContent = `生成${state.title || 'xxxx年动画个人喜好表'}`;
-        saveState();
-      });
-
-      btnAddRow.addEventListener('click', () => changeGridSize(6));
-      btnRemoveRow.addEventListener('click', () => changeGridSize(-6));
-      btnAddCell.addEventListener('click', () => changeGridSize(1));
-      btnRemoveCell.addEventListener('click', () => changeGridSize(-1));
-
-      btnToggleLabels.addEventListener('click', () => {
-        editLabelsMode = !editLabelsMode;
-        btnToggleLabels.classList.toggle('active', editLabelsMode);
-        renderGrid();
-        showToast(editLabelsMode ? '已进入批量改标签模式' : '已退出批量改标签模式');
-      });
-
-      btnSaveDefaultLabels.addEventListener('click', () => {
-        openConfirmDialog({
-          title: '设为默认标签？',
-          desc: `这将把当前 ${state.labels.length} 个格子的标签保存为你的默认模板。以后点击「恢复默认标签」时将恢复为当前这套标签。`,
-          okText: '确认保存',
-          okColor: '#18181b',
-          onConfirm: () => {
-            try {
-              localStorage.setItem(CUSTOM_DEFAULT_LABELS_KEY, JSON.stringify([...state.labels]));
-              showToast(`已将当前 ${state.labels.length} 个标签设为默认模板！`);
-            } catch (err) {
-              showToast('保存失败，请检查浏览器存储权限');
-            }
-          }
-        });
-      });
-
-      btnResetLabels.addEventListener('click', () => {
-        const baseDefaults = getDefaultLabels();
-        const isCustom = baseDefaults !== DEFAULT_LABELS;
-        openConfirmDialog({
-          title: '恢复默认标签？',
-          desc: isCustom
-            ? `这将把当前 ${state.labels.length} 个格子的底部标签恢复为你自定义的默认模板，不会影响你已填入的动画封面。`
-            : `这将把当前 ${state.labels.length} 个格子的底部标签恢复为系统默认名称（如“第一部”），不会影响你已填入的动画封面。`,
-          okText: '确认恢复',
-          okColor: '#18181b',
-          onConfirm: () => {
-            state.labels = state.labels.map((_, idx) => baseDefaults[idx] || DEFAULT_LABELS[idx] || `自定义 #${idx + 1}`);
-            saveState();
-            renderGrid();
-            showToast(isCustom ? '已恢复为你自定义的默认标签' : `已恢复当前 ${state.labels.length} 个格子标签`);
-          }
-        });
-      });
-
-      btnClearCovers.addEventListener('click', () => {
-        openConfirmDialog({
-          title: '清空所有封面？',
-          desc: '这将清空表格内所有已填入的动画封面和文字，但会保留你的格子数量和自定义标签。',
-          okText: '确认清空',
-          okColor: '#dc2626',
-          onConfirm: () => {
-            state.items = new Array(state.labels.length).fill(null);
-            saveState();
-            renderGrid();
-            showToast('已清空所有封面');
-          }
-        });
-      });
-
-      btnOpenGlobalSearch.addEventListener('click', () => openSearchModal(0, 'global'));
-      btnExportTop.addEventListener('click', exportPosterImage);
-      btnExportBottom.addEventListener('click', exportPosterImage);
-
-      btnBindUser.addEventListener('click', () => bindAndSyncUser(bgmUsernameInput.value));
-      bgmUsernameInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') bindAndSyncUser(bgmUsernameInput.value);
-      });
-      btnRefreshUser.addEventListener('click', () => {
-        if (state.bgmUser) bindAndSyncUser(state.bgmUser.username || state.bgmUser.id);
-      });
-      btnUnbindUser.addEventListener('click', () => {
-        state.bgmUser = null;
-        state.userCollections = [];
-        state.selectedStatuses = [];
-        state.selectedYears = [];
-        bgmUsernameInput.value = '';
-        saveState();
-        refreshUserBadge();
-        refreshAllFilters();
-        showToast('已解绑 Bangumi 账号');
-      });
-
-      modalLabelInput.addEventListener('input', () => {
-        state.labels[activeCellIndex] = modalLabelInput.value;
-        saveState();
-        renderGrid();
-      });
-
-      tabUserLib.addEventListener('click', () => setModalTab('user'));
-      tabGlobalSearch.addEventListener('click', () => setModalTab('global'));
-
-      modalSearchInput.addEventListener('input', () => {
-        if (activeTab === 'user') {
-          clearTimeout(searchDebounceTimer);
-          searchDebounceTimer = setTimeout(showUserCollectionsInModal, 150);
-        }
-      });
-
-      modalSearchInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          if (activeTab === 'user') showUserCollectionsInModal();
-          else runGlobalSearch();
-        }
-      });
-
-      modalBodyScroll.addEventListener('scroll', () => {
-        if (renderedCount >= currentResultsList.length) return;
-        const { scrollTop, scrollHeight, clientHeight } = modalBodyScroll;
-        if (scrollTop + clientHeight >= scrollHeight - 160) {
-          renderNextBatch(false);
-        }
-      });
-
-      btnLoadMore.addEventListener('click', () => renderNextBatch(false));
-      btnFilterUser.addEventListener('click', () => setModalTab('user'));
-      btnBgmSearch.addEventListener('click', () => setModalTab('global'));
-
-      btnUseText.addEventListener('click', () => {
-        const text = modalSearchInput.value.trim();
-        if (!text) {
-          showToast('请先在搜索框里输入文字');
-          return;
-        }
-        state.items[activeCellIndex] = { id: null, name: text, image: '' };
-        saveState();
-        renderGrid();
-        closeSearchModal();
-      });
-
-      btnClearCell.addEventListener('click', () => {
-        state.items[activeCellIndex] = null;
-        saveState();
-        renderGrid();
-        closeSearchModal();
-      });
-
-      btnCloseModal.addEventListener('click', closeSearchModal);
-      searchModal.addEventListener('click', (e) => {
-        if (e.target === searchModal) closeSearchModal();
-      });
-
-      btnConfirmCancel.addEventListener('click', closeConfirmDialog);
-      btnConfirmOk.addEventListener('click', () => {
-        const cb = confirmCallback;
-        closeConfirmDialog();
-        if (typeof cb === 'function') cb();
-      });
-      confirmModal.addEventListener('click', (e) => {
-        if (e.target === confirmModal) closeConfirmDialog();
-      });
-
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          if (confirmModal.classList.contains('open')) closeConfirmDialog();
-          else if (searchModal.classList.contains('open')) closeSearchModal();
-        }
-      });
-
-      // ================== 初始化 ==================
-      loadState();
-      syncTitleUI();
-      refreshUserBadge();
-      refreshAllFilters();
-      renderGrid();
-    })();
-  </script>
-</body>
-</html>
+            all
